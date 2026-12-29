@@ -519,12 +519,15 @@ func parseInline(line string, at int, style markdownInlineStyle) (out []markdown
 			undecided(more)
 		}
 		if strings.HasPrefix(line, "`") {
-			if end := strings.Index(line[1:], "`"); end >= 0 {
-				add(line[1:end+1], at+1, style|markdownCode)
-				take(line[end+2:])
-				continue
+			start, end, rest, ok := markdownCodeSpan(line)
+			undecided(!ok || rest == "") // Another mark can still come.
+			if ok {
+				add(line[start:end], at+start, style|markdownCode)
+			} else {
+				add(line[:start], at, style)
 			}
-			undecided(true)
+			take(rest)
+			continue
 		}
 		if (strings.HasPrefix(line, "**") || strings.HasPrefix(line, "__")) && canOpenMarkdownStrong(out) {
 			delimiter := line[:2]
@@ -554,6 +557,26 @@ func parseInline(line string, at int, style markdownInlineStyle) (out []markdown
 		take(line[size:])
 	}
 	return out, open
+}
+
+// markdownCodeSpan finds where code starts and ends. It ends at as many marks as it starts
+// with, so that it can have others in it. Without an end, start is after the marks.
+func markdownCodeSpan(line string) (start, end int, rest string, ok bool) {
+	marks := func(at int) int { return len(line[at:]) - len(strings.TrimLeft(line[at:], "`")) }
+	start = marks(0)
+	for end = start; end < len(line); {
+		n := marks(end)
+		if n == start {
+			rest = line[end+n:]
+			// A space keeps marks at the edge apart from the ones around it.
+			if code := line[start:end]; strings.HasPrefix(code, " ") && strings.HasSuffix(code, " ") && strings.TrimSpace(code) != "" {
+				start, end = start+1, end-1
+			}
+			return start, end, rest, true
+		}
+		end += max(n, 1)
+	}
+	return start, start, line[start:], false
 }
 
 // markdownEmphasisParts is strict about what surrounds the marks, so globs,

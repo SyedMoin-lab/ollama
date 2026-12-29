@@ -26,6 +26,7 @@ func TestAnswersThatWentWrong(t *testing.T) {
 		"a line ends a list":                   "- a\n---\n  - b\n1.",
 		"a carriage return at the end":         "a\r",
 		"half of a Windows line ending":        "a\r\nb\r\n\r\n- c\r\n",
+		"marks in code":                        "a `` b`c `` d ``` e\n- `f` `` `g`",
 		"a bar far into a line":                strings.Repeat("some words ", 12) + "| b\n---|---\n1 | 2",
 		"a bar just near enough":               strings.Repeat("a", headerStart-1) + "| b\n---|---\n1 | 2",
 		"a long line of marks":                 strings.Repeat("# ", 60) + "a",
@@ -64,6 +65,7 @@ func TestLooks(t *testing.T) {
 		"a | b\n---|---\n1 | 2":               "┌───┬───┐\n│ a │ b │\n├───┼───┤\n│ 1 │ 2 │\n└───┴───┘",
 		"- a\n  | b | c |\n  |---|---|\n  | 1 | 2 |\n- d": "• a\n\n  ┌───┬───┐\n  │ b │ c │\n  ├───┼───┤\n  │ 1 │ 2 │\n  └───┴───┘\n\n• d",
 		"**b** _e_ `c` [t](u) ![i](u) a*b 2 * 3":          "b e c t i a*b 2 * 3",
+		"`` `a` `` ``b`c`` `d``e` ``f `g`":                "`a` b`c d``e ``f g",
 		"- some words that go on for more than one row":   "• some words that go on\n  for more than one row",
 		"> some words that go on for more than one row":   "▎ some words that go on\n▎ for more than one row",
 	} {
