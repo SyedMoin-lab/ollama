@@ -78,6 +78,31 @@ func TestDiscoverSkillsSkipsMalformedEntries(t *testing.T) {
 	}
 }
 
+func TestSkillFrontMatterWithPlainText(t *testing.T) {
+	for name, tt := range map[string]struct{ front, want string }{
+		"colon":     {"description: Use this skill when: the user asks about PDFs", "Use this skill when: the user asks about PDFs"},
+		"two-lines": {"description: Two modes: read\n  and write\nlicense: MIT", "Two modes: read and write"},
+		"brackets":  {"description: [Beta] Don't use \"as is\" # yet", "[Beta] Don't use \"as is\" # yet"},
+		"other":     {"description: \"Quoted: text\"\nargument-hint: [issue] [branch]\nmetadata:\n  author: Ollama", "Quoted: text"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeCatalogSkill(t, dir, name, "---\nname: "+name+"\n"+tt.front+"\n---\nDo it.")
+			catalog, err := DiscoverSkills(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			skill, err := catalog.Load(name)
+			if err != nil {
+				t.Fatalf("%v: %v", err, catalog.Diagnostics())
+			}
+			if skill.Description != tt.want || skill.Instructions != "Do it." {
+				t.Errorf("skill = %+v, want description %q", skill, tt.want)
+			}
+		})
+	}
+}
+
 func TestDiscoverSkillsFollowsSymlinks(t *testing.T) {
 	dir := t.TempDir()
 	target := t.TempDir()

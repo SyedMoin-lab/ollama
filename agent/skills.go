@@ -358,8 +358,8 @@ func skillFrontMatter(input string) (skillFrontMatterMetadata, string, error) {
 	}
 	for i := 1; i < len(lines); i++ {
 		if lines[i] == "---" {
-			var metadata skillFrontMatterMetadata
-			if err := yaml.Unmarshal([]byte(strings.Join(lines[1:i], "\n")), &metadata); err != nil {
+			metadata, err := parseSkillMetadata(strings.Join(lines[1:i], "\n"))
+			if err != nil {
 				return skillFrontMatterMetadata{}, "", fmt.Errorf("parse YAML front matter: %w", err)
 			}
 			metadata.Name = strings.TrimSpace(metadata.Name)
@@ -368,4 +368,21 @@ func skillFrontMatter(input string) (skillFrontMatterMetadata, string, error) {
 		}
 	}
 	return skillFrontMatterMetadata{}, "", errors.New("front matter is not closed")
+}
+
+var plainField = regexp.MustCompile(`(?m)^([\w-]+):[ \t]+([^\s"'|>{].*)$`)
+
+// parseSkillMetadata also accepts plain text that isn't valid YAML, such as
+// "description: Use when: ...". Other clients do, so there are many such skills.
+func parseSkillMetadata(input string) (skillFrontMatterMetadata, error) {
+	var metadata, lenient skillFrontMatterMetadata
+	err := yaml.Unmarshal([]byte(input), &metadata)
+	if err != nil {
+		// A block scalar can hold any text.
+		input = plainField.ReplaceAllString(input, "$1: >-\n  $2")
+		if yaml.Unmarshal([]byte(input), &lenient) == nil {
+			return lenient, nil
+		}
+	}
+	return metadata, err
 }
